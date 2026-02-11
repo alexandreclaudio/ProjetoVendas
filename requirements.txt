@@ -1,0 +1,13 @@
+# Manipulação de Dados
+pandas>=2.0.0
+pyarrow>=12.0.0
+
+# Comunicação com API
+requests>=2.31.0
+
+# Integração com Google Cloud BigQuery
+google-cloud-bigquery>=3.11.0
+pandas-gbq>=0.19.0
+
+# Gestão de Variáveis de Ambiente
+python-dotenv>=1.0.0
