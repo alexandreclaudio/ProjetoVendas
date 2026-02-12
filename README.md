@@ -1,7 +1,7 @@
-# Pipeline ETL FakeStore - Arquitetura Medallion & Star Schema
+# Analytics Ponta a Ponta: Pipeline FakeStore e Dashboard de Inteligência de Negócio
 
 ## 1. Visão Geral da Solução
-Este projeto implementa um pipeline de dados robusto (ETL/ELT) que extrai informações da **FakeStore API**, processa-as utilizando Python e as armazena no **Google BigQuery** seguindo a arquitetura **Medallion**. O objetivo final é fornecer um modelo de dados dimensional (**Star Schema**) pronto para consumo analítico e integração com a ferramenta Power BI.
+Este projeto implementa um ecossistema completo de dados, desde a extração de informações da **FakeStore API** via Python até a entrega de um dashboard estratégico no **Power BI**. A solução utiliza a arquitetura **Medallion** no **Google BigQuery**, garantindo escalabilidade, governança e uma modelagem **Star Schema** otimizada para análise de performance de vendas e rentabilidade de clientes (ARPU).
 
 
 
@@ -14,12 +14,35 @@ Este projeto implementa um pipeline de dados robusto (ETL/ELT) que extrai inform
 
 ## 2. Principais Decisões Técnicas Adotadas
 
-* **Arquitetura ELT (Extract, Load, Transform):** O Python é utilizado para a ingestão de dados complexos (API/JSON), enquanto o SQL do BigQuery realiza as transformações e modelagem dimensional, aproveitando o poder de processamento nativo da nuvem. Na pasta data/ são apresentados alguns prints das tabelas populadas neste projeto.
+* **Arquitetura ELT (Extract, Load, Transform):** O Python é utilizado para a ingestão de dados complexos (API/JSON), enquanto o SQL do BigQuery realiza as transformações e modelagem dimensional, aproveitando o poder de processamento nativo da nuvem. Seguem alguns prints das tabelas populadas neste projeto.
+
+**Product na camada Bronze:**
+![Product na camada Bronze](data\bronze_products.png)
+
+**Users na camada Bronze:**
+![Users na camada Bronze](data\bronze_users.png)
+
+**Transactions na camada Bronze:**
+![Transactions na camada Bronze](data\bronze_transactions.png)
+
 * **Idempotência com MERGE (DML):** Para evitar duplicidade na camada Gold, foi utilizado o comando `MERGE`. Ele identifica registros existentes por meio de chaves primárias e decide entre atualizar (`UPDATE`) ou inserir (`INSERT`).
 * **Deduplicação na Silver:** Implementação da função de janela `ROW_NUMBER() OVER(PARTITION BY id ORDER BY _ingestion_at DESC)` para garantir que apenas a versão mais recente de um registro seja processada pela Gold, mesmo que a Bronze contenha duplicatas.
-* **Star Schema Profissional:** * **Dimensões:** `d_users` (com geolocalização), `d_products` (com ratings e imagens) e `d_date`.
+* **Star Schema Profissional:** 
+    * **Dimensões:** `d_users` (com geolocalização), `d_products` (com ratings e imagens) e `d_date`.
     * **Fato:** `f_transactions` (com itens explodidos e cálculos de valor total).
 * **Calendário Dinâmico:** A dimensão de data é gerada via script SQL que garante cobertura desde o início do projeto até 2 anos no futuro, eliminando manutenção manual.
+
+**Dimensão d_date:**
+![Dimensão d_date](data\d_date.png)
+
+**Dimensão d_users:**
+![Dimensão d_users](data\d_users.png)
+
+**Dimensão d_products:**
+![Dimensão d_products](data\d_products.png)
+
+**Fato f_transactions:**
+![Fato f_transactions](data\f_transactions.png)
 
 ---
 
@@ -211,20 +234,52 @@ Obs: ajuste o nome do projeto no script acima para o seu projeto no BigQuery.
 
 ---
 
-## 4. Principais Desafios e Soluções
+## 4. Dashboard de Performance Analítica (Power BI)
+
+O dashboard foi desenhado sob a ótica de **Storytelling**, priorizando a hierarquia visual (**Pirâmide Invertida**) e métricas de valor para facilitar a tomada de decisão executiva.
+
+### **Métricas Estratégicas (DAX):**
+* **Receita Total:** `Receita Total = SUM(f_transactions[total_item_value])`
+* **Base de Usuários:** `Total Usuarios Unicos = DISTINCTCOUNT(f_transactions[user_id])`
+* **ARPU (Average Revenue Per User):** Principal KPI de saúde da base, medindo a rentabilidade média por cliente único.
+* **Média Móvel (3 Meses):** Utilizada no gráfico de evolução para suavizar picos sazonais e identificar tendências reais de crescimento.
+  ```dax
+  Media Movel 3M = 
+  AVERAGEX(
+      DATESINPERIOD('d_date'[date_id], LASTDATE('d_date'[date_id]), -3, MONTH),
+      [Receita Total]
+  )
+* **Mês Anterior:** `Receita Mes Anterior = CALCULATE([Receita Total], DATEADD('d_date'[date_id], -1, MONTH))`
+* **Título Dinâmico:** Medida que contextualiza os filtros aplicados e informa o frescor (timestamp) da última carga de dados.
+
+### **Componentes do Painel:**
+* **KPI Cards:** Visão macro dos indicadores principais acompanhados de *picos* de tendência.
+* **Evolução Temporal (Área):** Gráfico comparativo do histórico de faturamento vs. Média Móvel de 3 meses para suavização de ruídos.
+* **Vendas:** Distribuição proporcional da receita por categoria e produto.
+* **Ranking Top 5 (Barras):** Identificação visual dos 5 produtos que geram maior impacto financeiro no portfólio.
+* **Geolocalização (Mapa):** Distribuição espacial das vendas e concentração de usuários utilizando os dados da cidade do usuário que foram capturados na ingestão.
+
+![Aqui podemos ver o layout do dashobard](data\dashboard.png)
+
+Obs: O arquivo PBIX (Power BI Desktop) contendo o dashboard completo com todas as visualizações e medidas DAX encontra-se na pasta `dashboard/`.
+
+## 5. Principais Desafios e Soluções
 
 * **Duplicidade de Ingestão:** Resolvido com a técnica de Snapshot na camada Silver, permitindo que a Bronze funcione como um log histórico imutável sem poluir o modelo final.
 * **Integridade Referencial:** Superado com a definição de `PRIMARY KEY` e `FOREIGN KEY` (Not Enforced) no BigQuery, permitindo que o Power BI identifique relacionamentos automaticamente.
 * **Limitação do Free Tier:** Identificado o erro 403 de faturamento, resolvido com a orientação de ativação da conta de faturamento para permitir comandos de manipulação de dados (DML).
 * **Consumo de Dados Aninhados:** Tratado via `pd.json_normalize` no `extrator.py`, convertendo objetos JSON complexos (como endereços e ratings) em colunas planas.
+* **Storytelling:** Conversão de métricas brutas em títulos dinâmicos e intuitivos que informam o contexto dos filtros e o frescor da carga de dados.
 
 ---
 
-## 5. Sugestões de Melhorias e Próximos Passos
+## 6. Sugestões de Melhorias e Próximos Passos
 
 1.  **Orquestração:** Migrar a execução do `etl.py` para um orquestrador como **Apache Airflow** ou **GitHub Actions** para execuções agendadas.
 2.  **Data Quality:** Implementar testes de dados mais complexos antes da carga na camada Gold.
 3.  **dbt (Data Build Tool):** Utilizar dbt para gerenciar as transformações na Silver e Gold, adicionando documentação e linhagem de dados nativa.
-
+4.  **Inteligência Proativa:** Configurar alertas de queda no ARPU diretamente no Power BI Service.
+5. **Enriquecimento de Massa de Dados:** Popular a base com um volume maior de dados distribuídos historicamente. Isso permitirá um teste visual mais robusto do dashboard e a validação precisa de métricas de inteligência de tempo, como a **Receita do Mês Anterior**.
+6. **Análise Comparativa Visual:** Implementação de componentes visuais de "Indicadores" (KPI Cards) que apresentem a variação percentual e absoluta entre o mês atual e o anterior, facilitando a leitura imediata de crescimento ou retração.
 ---
 **Desenvolvido por:** Alexandre Cláudio de Almeida
