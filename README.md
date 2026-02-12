@@ -17,13 +17,13 @@ Este projeto implementa um ecossistema completo de dados, desde a extração de 
 * **Arquitetura ELT (Extract, Load, Transform):** O Python é utilizado para a ingestão de dados complexos (API/JSON), enquanto o SQL do BigQuery realiza as transformações e modelagem dimensional, aproveitando o poder de processamento nativo da nuvem. Seguem alguns prints das tabelas populadas neste projeto.
 
 **Product na camada Bronze:**
-![Product na camada Bronze](data\bronze_products.png)
+![Product na camada Bronze](./data/bronze_products.png)
 
 **Users na camada Bronze:**
-![Users na camada Bronze](data\bronze_users.png)
+![Users na camada Bronze](./data/bronze_users.png)
 
 **Transactions na camada Bronze:**
-![Transactions na camada Bronze](data\bronze_transactions.png)
+![Transactions na camada Bronze](./data/bronze_transactions.png)
 
 * **Idempotência com MERGE (DML):** Para evitar duplicidade na camada Gold, foi utilizado o comando `MERGE`. Ele identifica registros existentes por meio de chaves primárias e decide entre atualizar (`UPDATE`) ou inserir (`INSERT`).
 * **Deduplicação na Silver:** Implementação da função de janela `ROW_NUMBER() OVER(PARTITION BY id ORDER BY _ingestion_at DESC)` para garantir que apenas a versão mais recente de um registro seja processada pela Gold, mesmo que a Bronze contenha duplicatas.
@@ -33,16 +33,20 @@ Este projeto implementa um ecossistema completo de dados, desde a extração de 
 * **Calendário Dinâmico:** A dimensão de data é gerada via script SQL que garante cobertura desde o início do projeto até 2 anos no futuro, eliminando manutenção manual.
 
 **Dimensão d_date:**
-![Dimensão d_date](data\d_date.png)
+
+![Dimensão d_date](./data/d_date.png)
 
 **Dimensão d_users:**
-![Dimensão d_users](data\d_users.png)
+
+![Dimensão d_users](./data/d_users.png)
 
 **Dimensão d_products:**
-![Dimensão d_products](data\d_products.png)
+
+![Dimensão d_products](./data/d_products.png)
 
 **Fato f_transactions:**
-![Fato f_transactions](data\f_transactions.png)
+
+![Fato f_transactions](./data/f_transactions.png)
 
 ---
 
@@ -259,7 +263,7 @@ O dashboard foi desenhado sob a ótica de **Storytelling**, priorizando a hierar
 * **Ranking Top 5 (Barras):** Identificação visual dos 5 produtos que geram maior impacto financeiro no portfólio.
 * **Geolocalização (Mapa):** Distribuição espacial das vendas e concentração de usuários utilizando os dados da cidade do usuário que foram capturados na ingestão.
 
-![Aqui podemos ver o layout do dashobard](data\dashboard.png)
+![Aqui podemos ver o layout do dashobard](./data/dashboard.png)
 
 Obs: O arquivo PBIX (Power BI Desktop) contendo o dashboard completo com todas as visualizações e medidas DAX encontra-se na pasta `dashboard/`.
 
